@@ -1,0 +1,3 @@
+# Only needed for the LLM layer. Keyword-only mode (v1) is stdlib.
+anthropic
+openai

@@ -10,6 +10,10 @@
 4. **Escalation beats helpfulness.** Legal/chargeback/safety words route to a human first. A bot that keeps selling during a fire report destroys trust no deflection metric repairs.
 5. **Evals include the failures.** Paraphrase cases stay in the set at 1/3. Removing them would raise the score and lower the truth.
 
+6. **(v2) The model proposes, code disposes.** The LLM returns only an intent label and a confidence. It can make the agent stricter (flag risk) or fill a gap (paraphrase), never looser. Risk words are checked before the model is called, so no model output can cancel an escalation.
+7. **(v2) Confidence threshold 0.7.** Below it, keywords win. The threshold is a tuning knob to set from eval data, not a guess to defend.
+8. **(v2) Two providers behind one interface.** Same prompt, same schema, same eval set, so the choice between OpenAI and Claude is a measured trade of accuracy, latency and cost, not a preference.
+
 ## Week one with a real retailer
 
 - Baseline: ticket mix, refund error rate, CSAT by intent — before automating anything.

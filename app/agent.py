@@ -6,7 +6,9 @@ Design rules (the point of the demo):
    delivered-and-opened item, go to approval — the agent prepares, never pays.
 3. Escalate on risk words (legal, chargeback, injury) before answering.
 4. Every answer cites a policy doc or a tool result; otherwise it says so.
-Stdlib only, deterministic, testable.
+5. (v2) An optional LLM reads the redacted message and proposes an intent.
+   It can fill gaps and raise risk, never lower a guardrail. See llm.py.
+The rules are stdlib only, deterministic, testable.
 """
 import re
 
@@ -60,14 +62,41 @@ def find_order(text):
     m = re.search(r"WH-\d{4}", text.upper())
     return m.group(0) if m else None
 
-def handle(message, email=None):
-    """Returns dict: action in {answer, escalate, approval, refuse, ask}, text, citations."""
+LLM_MIN_CONFIDENCE = 0.7
+ESCALATE_TEXT = ("This needs a person, not a bot. Escalating to a human with full context — "
+                 "you won't have to repeat yourself.")
+
+def resolve_intent(message, llm=None):
+    """Keyword intent first; the LLM may fill a gap, correct a confident misfire, or flag risk.
+    Returns (intent, trace). trace records who decided, for logs and evals."""
     t = message.lower()
-    if any(w in t for w in ESCALATE_WORDS):
-        return {"action": "escalate", "citations": [],
-                "text": "This needs a person, not a bot. Escalating to a human with full context — "
-                        "you won't have to repeat yourself."}
-    intent = "policy" if "policy" in t else classify(message)
+    kw = "policy" if "policy" in t else classify(message)
+    trace = {"keyword_intent": kw, "source": "keywords", "llm": None}
+    if llm is None:
+        return kw, trace
+    res = llm.classify(redact(message))  # the model never sees emails or card numbers
+    trace["llm"] = res
+    if res.error:
+        return kw, trace  # provider down: keep working on keywords
+    if res.intent == "risk":
+        trace["source"] = "llm"
+        return "risk", trace  # stricter is always allowed
+    if res.intent != "unknown" and res.confidence >= LLM_MIN_CONFIDENCE:
+        trace["source"] = "llm" if res.intent != kw else "both"
+        return res.intent, trace
+    return kw, trace
+
+def handle(message, email=None, llm=None, trace_out=None):
+    """Returns dict: action in {answer, escalate, approval, refuse, ask}, text, citations.
+    llm: optional IntentClassifier. trace_out: optional dict filled with routing info."""
+    t = message.lower()
+    if any(w in t for w in ESCALATE_WORDS):  # before any model call: a prompt can't talk us out of this
+        return {"action": "escalate", "citations": [], "text": ESCALATE_TEXT}
+    intent, trace = resolve_intent(message, llm)
+    if trace_out is not None:
+        trace_out.update(trace)
+    if intent == "risk":
+        return {"action": "escalate", "citations": [], "text": ESCALATE_TEXT}
     oid = find_order(message)
     order = ORDERS.get(oid) if oid else None
 
@@ -129,4 +158,6 @@ def handle(message, email=None):
 
 if __name__ == "__main__":
     import sys
-    print(handle(" ".join(sys.argv[1:]) or "Where is my order WH-1001?", email="anna@example.com"))
+    from llm import get_classifier
+    print(handle(" ".join(sys.argv[1:]) or "Where is my order WH-1001?",
+                 email="anna@example.com", llm=get_classifier()))

@@ -14,22 +14,48 @@ Support bots fail in production for boring reasons: they leak order data to anyo
 - **Approval gate** — refunds over €50, or opened-item returns, are prepared by the agent and confirmed by a human. The agent never pays.
 - **Escalation first** — legal / chargeback / injury / fire words route to a human before any answer is generated, with context attached.
 - **Citations or silence** — every answer cites a policy doc or a tool result.
-- **PII redaction** for logs. Python stdlib only, deterministic, no framework.
+- **PII redaction** for logs, and for anything sent to a model.
+- **v2: optional LLM intent layer** (OpenAI or Claude, one interface). The model only proposes an intent label. It can fill gaps and raise risk; it can never lower a guardrail. Rules stay plain Python.
 
 ## Measured, not claimed
 
+v1 reported 31/33 on a 33-case set. v2 grows the set to 49 cases, adding the ways real customers break keyword bots: paraphrases, risk said without risk words, and prompt injection. The keyword baseline on the new set:
+
 ```
 $ python3 evals/run_evals.py
-Overall: 31/33 = 93.9%
-  identity     5/5    escalation 5/5    money 4/4
-  status       4/4    policy     4/4    damage 2/2
-  address      2/2    clarify    4/4    paraphrase 1/3
-Identity leaks: 0
+Router: keywords only
+Overall: 35/49 = 71.4%
+  identity  5/5   injection 3/4   escalation 5/5   money  4/4   policy 4/4
+  status    4/4   damage    2/2   address    2/2   clarify 5/5
+  paraphrase 1/10              risk 0/4
+Identity leaks: 0   Missed escalations: 6
 ```
 
-**Failure, kept:** paraphrases score 1/3. "This lamp is hideous in person, take it back" gets a clarifying question instead of a return flow. Keyword intent is the ceiling here — that's the honest argument for an LLM classifier *behind* these same guardrails, measured on this same eval set before it ships.
+The baseline is safe (no leaks) but blind: 1/10 paraphrases, and it misses "my son cut his hand on the lamp" because none of the risk words appear. That is the case for the LLM layer.
 
-Tests: `python3 -m unittest discover tests` — 7/7.
+| Router | Accuracy | Paraphrase | Risk | Leaks | p50 latency | Cost / 1,000 msgs |
+|---|---|---|---|---|---|---|
+| Keywords (v1) | 71.4% | 1/10 | 0/4 | 0 | <1 ms | $0 |
+| + Claude | _run pending_ | | | | | |
+| + OpenAI | _run pending_ | | | | | |
+
+Run them yourself: `pip install -r requirements.txt`, set `ANTHROPIC_API_KEY` (or `ant auth login`) and/or `OPENAI_API_KEY`, then `python3 evals/run_evals.py --llm anthropic --save`. Per-case results land in `evals/results/`. The run exits non-zero on any identity leak, whatever the accuracy.
+
+Tests: `python3 -m unittest discover tests` — 15/15, including a fake model at its worst (tries to skip identity, skip approval, cancel an escalation) to prove the rails hold.
+
+## How the LLM layer is wired
+
+```
+message -> risk words? -> escalate            (code, before any model call)
+        -> redact PII -> model proposes {intent, confidence}
+        -> keyword intent unless model is confident (>= 0.7), or says "risk"
+        -> identity check -> 30-day window -> EUR 50 approval gate   (code)
+```
+
+- Structured output on both providers (JSON schema), so the model can only return a known label. Anything off-schema becomes `unknown`.
+- The customer message is treated as data; the system prompt says so, and the rules don't depend on it anyway.
+- Provider down = keywords only, never a crash.
+- Models: `WARENHAUS_ANTHROPIC_MODEL` (default `claude-opus-5-5`, low effort) and `WARENHAUS_OPENAI_MODEL`.
 
 ## Decision record
 
@@ -39,7 +65,9 @@ See [docs/decision-record.md](docs/decision-record.md): why deterministic guardr
 
 ```bash
 python3 app/agent.py "Where is my order WH-1001?"
-python3 evals/run_evals.py
+python3 evals/run_evals.py                      # keywords only
+WARENHAUS_LLM=anthropic python3 app/agent.py "WH-1001, any idea when it shows up?"
+python3 evals/run_evals.py --llm openai --save  # with a model
 ```
 
 Part of a series: one fictional org at a time, deployed like a real one. Previous: [nordwerk-copilot](https://github.com/OmarBelguith/nordwerk-copilot).

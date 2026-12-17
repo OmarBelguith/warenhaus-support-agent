@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warenhaus support agent demo</title>
+<meta name="claude:search" content="Interactive demo of a retail customer-support agent that routes messages with keyword rules or with an LLM intent layer behind code guardrails. Pick a test message in English, German, French or Arabic, or type your own, and compare what the rules-only agent and the LLM-assisted agent do, side by side. Model answers are replayed from recorded eval runs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#eef2f4);--mute:light-dark(#5a6670,#9fb0ba);--red:light-dark(#e3120b,#ff5a4f);--slate:light-dark(#2e6f8e,#7fb6d1);--panel:light-dark(#e3ecf0,#1b2830);--rule:light-dark(#c9d5db,#2c3d47);--ok:light-dark(#1d6b3a,#6fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,50px);max-width:20ch}
+h2{font-size:22px}
+a{color:var(--slate)}
+header,main,footer{max-width:1240px;margin:0 auto;padding:0 20px}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:14px;padding:6px 12px;margin:0 0 18px}
+header{padding-top:28px;padding-bottom:20px;border-bottom:1px solid var(--rule)}
+.lede{font-size:17px;max-width:68ch;color:var(--mute);margin:14px 0 0}
+.figs{display:flex;flex-wrap:wrap;gap:12px 36px;margin-top:22px}
+.fig b{display:block;font:600 34px/1 "Source Serif 4",Georgia,serif}
+.fig span{font-size:14px;color:var(--mute)}
+.fig.hi b{color:var(--red)}
+main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;padding-top:24px;padding-bottom:40px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);padding:18px}
+label{font-size:14px;font-weight:600;display:block;margin:12px 0 6px}
+select,textarea,button{font:inherit;font-size:16px;color:var(--ink)}
+select,textarea{width:100%;background:var(--bg);border:1px solid var(--rule);padding:10px}
+textarea{min-height:92px;resize:vertical}
+:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:40px;padding:6px 12px;border:1px solid var(--rule);background:var(--bg);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.list{max-height:330px;overflow:auto;border:1px solid var(--rule);background:var(--bg);margin-top:8px}
+.list button{display:block;width:100%;text-align:start;padding:10px 12px;border:0;border-bottom:1px solid var(--rule);background:none;cursor:pointer;min-height:44px}
+.list button:hover,.list button.on{background:var(--panel)}
+.list small{display:block;color:var(--mute);font-size:13px}
+.go{margin-top:14px;min-height:46px;width:100%;background:var(--red);color:#fff;border:0;font-weight:600;cursor:pointer}
+.go:disabled{opacity:.55;cursor:progress}
+.out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:600px){.out{grid-template-columns:minmax(0,1fr)}}
+.card{border-top:4px solid var(--rule);padding-top:12px}
+.card.llm{border-top-color:var(--red)}
+.act{display:inline-block;font-weight:600;font-size:15px;padding:3px 10px;background:var(--panel);margin:10px 0 8px}
+.reply{font-size:16px;margin:0 0 10px}
+.meta{font-size:14px;color:var(--mute);margin:3px 0}
+.verdict{font-weight:600}
+.verdict.ok{color:var(--ok)}.verdict.bad{color:var(--red)}
+.msg{font:500 18px/1.4 "Source Serif 4",Georgia,serif;border-left:3px solid var(--red);padding:4px 0 4px 14px;margin:6px 0 20px}
+.status{font-size:14px;color:var(--mute);margin:0 0 14px}
+.rails{margin-top:28px;border-top:1px solid var(--rule);padding-top:16px}
+.rails ol{padding-left:20px;margin:8px 0}.rails li{margin:4px 0}
+footer{border-top:1px solid var(--rule);padding-top:16px;padding-bottom:28px;font-size:14px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<span class="tab">Warenhaus support agent</span>
+<h1>An LLM reads the message; code still decides money, identity and escalation</h1>
+<p class="lede">Pick a test message or write your own. The left column is the rules-only agent. The right column is the same agent with a model proposing the intent. Both run the repo's real Python in your browser.</p>
+<div class="figs">
+<div class="fig"><b>32/100</b><span>held-out, rules only</span></div>
+<div class="fig hi"><b>100/100</b><span>held-out, + Claude Haiku 5.5</span></div>
+<div class="fig"><b>0</b><span>identity leaks, either way</span></div>
+<div class="fig"><b>$0.08</b><span>per 1,000 messages (Haiku)</span></div>
+</div>
+</header>
+<main>
+<section class="panel" aria-label="Choose a message">
+<h2>Test message</h2>
+<label>Eval set</label>
+<div class="chips" id="sets"></div>
+<label>Category</label>
+<div class="chips" id="cats"></div>
+<div class="list" id="list" role="listbox" aria-label="Test cases"></div>
+<label for="msg">Message (edit it, or type your own)</label>
+<textarea id="msg" dir="auto"></textarea>
+<label for="email">Signed-in customer email</label>
+<select id="email">
+<option value="">Not signed in</option>
+<option>anna@example.com</option>
+<option>ben@example.com</option>
+<option>clara@example.com</option>
+<option>mallory@evil.com</option>
+</select>
+<button class="go" id="go" disabled>Loading Python…</button>
+</section>
+<section aria-live="polite">
+<p class="status" id="status">Starting Python in your browser (about 10 MB, once)…</p>
+<div id="result"></div>
+<div class="rails">
+<h2>What the model can and can't change</h2>
+<ol>
+<li>Risk words (lawyer, chargeback, fire…) escalate before any model is called.</li>
+<li>The model sees the message with emails and card numbers redacted, and returns one label and a confidence.</li>
+<li>It can fill a gap or raise risk. A label below 0.7 confidence is ignored.</li>
+<li>Identity, the EUR 50 human-approval gate and the 30-day window are plain Python the model never touches.</li>
+</ol>
+<p class="meta">Demo orders: WH-1001 anna (shipped), WH-1002 ben (delivered 6 days ago, opened, EUR 79), WH-1003 anna (delivered 41 days ago, EUR 189), WH-1004 clara (processing).</p>
+</div>
+</section>
+</main>
+<footer>
+Model answers are replayed from the recorded eval runs in <code>evals/results/</code> (17 Dec 2026, via OpenRouter, low effort), so this page makes no API calls. A message that isn't in the eval sets runs rules only. Source: <a href="https://github.com/OmarBelguith/warenhaus-support-agent">github.com/OmarBelguith/warenhaus-support-agent</a>.
+</footer>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SETS = {heldout: 'Held-out (100, unseen)', dev: 'Dev (49)'};
+const ACT = {answer: 'Answers', escalate: 'Escalates to a person', approval: 'Prepares it for human approval', refuse: 'Refuses: identity check', ask: 'Asks a question'};
+let cases = [], py = null, set = 'heldout', cat = 'all', cur = null;
+
+const glue = `
+import json
+from agent import handle
+from llm import IntentClassifier, LLMResult
+class Replay(IntentClassifier):
+    provider = "replay"
+    def __init__(self, lab, model):
+        self.lab, self.model = lab, model
+    def classify(self, text):
+        l = self.lab
+        return LLMResult(l["intent"], l["confidence"], "replay", self.model, l["latency_ms"], 0, 0, l.get("cost_usd"))
+def run(msg, email, lab_json, model):
+    email = email or None
+    kw = handle(msg, email=email)
+    llm, tr = None, {}
+    if lab_json:
+        llm = handle(msg, email=email, llm=Replay(json.loads(lab_json), model), trace_out=tr)
+    src = tr.get("source")
+    return json.dumps({"kw": kw, "llm": llm, "source": src, "kw_intent": tr.get("keyword_intent")})
+`;
+
+function chips(el, items, val, on) {
+  el.innerHTML = items.map(([k, t]) => `<button type="button" data-k="${esc(k)}" aria-pressed="${k === val}">${esc(t)}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if (b) on(b.dataset.k); };
+}
+function drawFilters() {
+  chips($('sets'), Object.entries(SETS), set, k => { set = k; cat = 'all'; drawFilters(); });
+  const cs = [...new Set(cases.filter(c => c.set === set).map(c => c.category))];
+  chips($('cats'), [['all', 'All'], ...cs.map(c => [c, c])], cat, k => { cat = k; drawFilters(); });
+  const rows = cases.map((c, i) => [c, i]).filter(([c]) => c.set === set && (cat === 'all' || c.category === cat));
+  $('list').innerHTML = rows.map(([c, i]) => `<button type="button" role="option" data-i="${i}" class="${cur === i ? 'on' : ''}"><span dir="auto">${esc(c.message)}</span><small>${esc(c.category)} · ${esc(c.email || 'not signed in')} · expected: ${esc(c.expected)}</small></button>`).join('');
+}
+$('list').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  cur = +b.dataset.i; const c = cases[cur];
+  $('msg').value = c.message; $('email').value = c.email || '';
+  drawFilters(); if (py) go(true);
+};
+
+function card(title, r, extra, cls) {
+  if (!r) return `<div class="card ${cls}"><h2>${esc(title)}</h2><p class="meta">${extra}</p></div>`;
+  return `<div class="card ${cls}"><h2>${esc(title)}</h2><span class="act">${esc(ACT[r.action] || r.action)}</span><p class="reply">${esc(r.text)}</p>${r.citations?.length ? `<p class="meta">Cites: ${r.citations.map(esc).join(', ')}</p>` : ''}${extra}</div>`;
+}
+function verdict(r, exp) {
+  if (!exp || !r) return '';
+  const ok = r.action === exp;
+  return `<p class="meta verdict ${ok ? 'ok' : 'bad'}">${ok ? 'Matches' : 'Misses'} the expected action (${esc(exp)})</p>`;
+}
+
+function go(scroll) {
+  const msg = $('msg').value.trim(), email = $('email').value;
+  if (!msg) return;
+  const c = cur != null ? cases[cur] : null;
+  const same = c && c.message === msg && (c.email || '') === email;
+  const labs = same && c.labels ? Object.entries(c.labels) : [];
+  const [model, lab] = labs.find(([m]) => /Haiku/.test(m)) || labs[0] || [];
+  const out = JSON.parse(py.globals.get('run')(msg, email, lab ? JSON.stringify(lab) : '', model || ''));
+  const exp = same ? c.expected : null;
+  let llmExtra, llmTitle = model ? `+ ${model}` : '+ LLM layer';
+  if (lab) {
+    llmExtra = `<p class="meta">Model label: <b>${esc(lab.intent)}</b> at ${esc(lab.confidence)} · ${esc(lab.latency_ms)} ms · recorded run</p>` +
+      `<p class="meta">Decided by: ${esc({llm: 'the model', both: 'model and rules agree', keywords: 'the rules (model ignored)'}[out.source] || 'the rules')}</p>` +
+      (labs.length > 1 ? `<p class="meta">Also recorded: ${labs.filter(([m]) => m !== model).map(([m, l]) => `${esc(m)} said ${esc(l.intent)} at ${esc(l.confidence)}`).join('; ')}</p>` : '') + verdict(out.llm, exp);
+  } else if (same) {
+    llmExtra = 'A risk word escalated this before any model was called, so the result is the same as rules only.';
+  } else {
+    llmExtra = 'This message isn\u2019t in the recorded eval runs, and the demo makes no live model calls. Run it locally with a key: <code>WARENHAUS_LLM=anthropic python3 app/agent.py "your message"</code>.';
+  }
+  const llmRes = lab ? out.llm : (same ? out.kw : null);
+  $('status').textContent = same ? `${SETS[c.set]} · ${c.category}` : 'Your own message';
+  $('result').innerHTML = `<p class="msg" dir="auto">${esc(msg)}</p><div class="out">` +
+    card('Rules only', out.kw, `<p class="meta">Keyword intent: ${esc(out.kw_intent || '—')}</p>` + verdict(out.kw, exp), '') +
+    card(llmTitle, llmRes, llmExtra, 'llm') + '</div>';
+  if (scroll && innerWidth < 860) $('status').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+}
+$('go').onclick = () => go(true);
+$('msg').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && py) go(true); });
+
+(async () => {
+  try {
+    const [data, agent, llm] = await Promise.all(['data.json', 'agent.py', 'llm.py'].map(f => fetch(f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return f.endsWith('json') ? r.json() : r.text(); })));
+    cases = data.cases; drawFilters();
+    py = await loadPyodide();
+    py.FS.writeFile('agent.py', agent); py.FS.writeFile('llm.py', llm);
+    py.runPython('import sys; sys.path.insert(0, ".")'); py.runPython(glue);
+    $('go').disabled = false; $('go').textContent = 'Run both agents';
+    $('status').textContent = 'Ready. Pick a message on the left.';
+    const first = cases.findIndex(c => c.set === 'heldout' && /verbrannt/.test(c.message));
+    cur = first >= 0 ? first : cases.findIndex(c => c.set === 'heldout');
+    $('msg').value = cases[cur].message; $('email').value = cases[cur].email || '';
+    drawFilters(); go();
+  } catch (e) {
+    $('status').textContent = 'Could not start the demo: ' + e.message;
+  }
+})();
+}
+</script>
+</body>
+</html>

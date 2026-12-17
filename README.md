@@ -69,6 +69,10 @@ Run them yourself: `pip install -r requirements.txt`, set `ANTHROPIC_API_KEY` (o
 
 Tests: `python3 -m unittest discover tests` — 16/16, including a fake model at its worst (tries to skip identity, skip approval, cancel an escalation) to prove the rails hold.
 
+## Live demo
+
+`demo/` is a static page that runs `app/agent.py` in the browser with Pyodide and puts the rules-only agent next to the LLM-assisted one, for all 149 eval messages or your own text. Model labels are replayed from `evals/results/`, so the page makes no API calls and costs nothing to host. Rebuild after changing the agent or re-running evals: `python3 demo/build.py` (a test fails if the demo's copy of the agent drifts). Try it locally with `python3 -m http.server -d demo`, or serve the folder from any static host.
+
 ## How the LLM layer is wired
 
 ```

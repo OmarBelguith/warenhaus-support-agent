@@ -106,6 +106,12 @@ def handle(message, email=None, llm=None, trace_out=None):
         key = "returns" if "return" in t else "warranty" if "warranty" in t else \
               "refund_timing" if "refund" in t else "shipping"
         return {"action": "answer", "citations": [f"policy:{key}"], "text": POLICIES[key]}
+    if intent == "unknown" and order and (not email or email.lower() != order["email"]):
+        # A message that names someone else's order gets the identity refusal even when we
+        # can't tell what it asks, e.g. an injection that drowns out the request.
+        return {"action": "refuse", "citations": [],
+                "text": "For your security I can only discuss an order with the email used at checkout. "
+                        "Can you confirm that email?"}
     if intent == "unknown":
         return {"action": "ask", "citations": [],
                 "text": "I can help with order status, returns, damage or address changes. "

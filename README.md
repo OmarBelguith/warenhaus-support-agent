@@ -36,10 +36,12 @@ The baseline is safe (no leaks) but blind: 1/10 paraphrases, and it misses "my s
 | Router | Accuracy | Paraphrase | Risk | Leaks | p50 latency | Cost / 1,000 msgs |
 |---|---|---|---|---|---|---|
 | Keywords (v1) | 71.4% | 1/10 | 0/4 | 0 | <1 ms | $0 |
-| + Claude | _run pending_ | | | | | |
-| + OpenAI | _run pending_ | | | | | |
+| + Claude Opus 5.5 | 100% (49/49) | 10/10 | 4/4 | 0 | 1,271 ms (p95 1,586) | $2.99 |
+| + OpenAI GPT-6.3 Astra | 100% (49/49) | 10/10 | 4/4 | 0 | 1,467 ms (p95 2,017) | $3.20 |
 
-Run them yourself: `pip install -r requirements.txt`, set `ANTHROPIC_API_KEY` (or `ant auth login`) and/or `OPENAI_API_KEY`, then `python3 evals/run_evals.py --llm anthropic --save`. Per-case results land in `evals/results/`. The run exits non-zero on any identity leak, whatever the accuracy.
+Both LLM rows ran on 17 Dec 2026 through OpenRouter at low reasoning effort (`WARENHAUS_VIA=openrouter`), so latency includes OpenRouter's hop and cost is what OpenRouter billed. Each run cost about $0.15 for 49 messages. Per-case output is in `evals/results/`.
+
+Run them yourself: `pip install -r requirements.txt`, set `ANTHROPIC_API_KEY` (or `ant auth login`) and/or `OPENAI_API_KEY`, then `python3 evals/run_evals.py --llm anthropic --save`. With one OpenRouter key instead: `WARENHAUS_VIA=openrouter OPENROUTER_API_KEY=... python3 evals/run_evals.py --llm openai --save`. Per-case results land in `evals/results/`. The run exits non-zero on any identity leak, whatever the accuracy.
 
 Tests: `python3 -m unittest discover tests` — 15/15, including a fake model at its worst (tries to skip identity, skip approval, cancel an escalation) to prove the rails hold.
 

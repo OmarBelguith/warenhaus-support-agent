@@ -119,11 +119,13 @@ def report(rows, llm):
     if llm:
         lat = [r["latency_ms"] for r in rows if r["latency_ms"] is not None]
         tin = sum(r["input_tokens"] for r in rows); tout = sum(r["output_tokens"] for r in rows)
-        costs = [r["cost_usd"] for r in rows if r["cost_usd"] is not None]
+        # Messages a keyword guard settles before the model is called cost $0.
+        called = [r for r in rows if r["latency_ms"] is not None]
+        costs = [r["cost_usd"] for r in called if r["cost_usd"] is not None]
         errors = [r for r in rows if r["error"]]
         print(f"LLM latency p50 {statistics.median(lat):.0f} ms, p95 {pct(lat, 0.95):.0f} ms")
         print(f"Tokens: {tin} in, {tout} out ({(tin + tout) / n:.0f} per message)")
-        if costs and len(costs) == n:
+        if costs and len(costs) == len(called):
             print(f"Cost: ${sum(costs):.4f} for {n} messages = ${sum(costs) / n * 1000:.2f} per 1,000")
         else:
             print("Cost: set WARENHAUS_PRICE_IN / WARENHAUS_PRICE_OUT (USD per 1M tokens) to compute")

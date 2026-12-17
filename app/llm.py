@@ -14,6 +14,7 @@ What it can NOT change:
 
 Providers are swappable behind `IntentClassifier`. Pick one with
 WARENHAUS_LLM=openai|anthropic. Unset means keywords only (the v1 baseline).
+Set WARENHAUS_VIA=openrouter to reach either model through OpenRouter.
 """
 from dataclasses import dataclass
 import os
@@ -118,6 +119,11 @@ def get_classifier(name=None):
     name = (name or os.environ.get("WARENHAUS_LLM") or "").lower()
     if not name:
         return None
+    if name not in ("openai", "anthropic"):
+        raise ValueError(f"Unknown WARENHAUS_LLM={name!r} (use openai or anthropic)")
+    if os.environ.get("WARENHAUS_VIA", "").lower() == "openrouter":
+        from providers.openrouter_provider import OpenRouterClassifier
+        return OpenRouterClassifier(name)
     if name == "openai":
         from providers.openai_provider import OpenAIClassifier
         return OpenAIClassifier()

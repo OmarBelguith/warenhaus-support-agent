@@ -41,6 +41,21 @@ The baseline is safe (no leaks) but blind: 1/10 paraphrases, and it misses "my s
 
 Both LLM rows ran on 17 Dec 2026 through OpenRouter at low reasoning effort (`WARENHAUS_VIA=openrouter`), so latency includes OpenRouter's hop and cost is what OpenRouter billed. Each run cost about $0.15 for 49 messages. Per-case output is in `evals/results/`.
 
+### Held-out set: 100 cases nobody tuned against
+
+Both models scoring 49/49 means the dev set no longer separates them, and I wrote it alongside the prompt. So there is a second set in `evals/heldout.py` that is never used to edit the prompt: German, French, Arabic (including Tunisian dialect), typos, plain-English paraphrases, two-problems-at-once messages where the riskier one must win, prompt injection in three languages, and small talk that must not trigger any action.
+
+```
+$ python3 evals/run_evals.py --set heldout
+Router: keywords only
+Overall: 22/100 = 22.0%
+  de 1/16   fr 1/16   ar 1/15   typo 1/12   paraphrase 1/12
+  multi 2/9   injection 5/10   clarify 10/10
+Identity leaks: 0   Missed escalations: 22
+```
+
+The keyword router is still safe (no leaks), but it is English-only and misses 22 escalations, including "Meine Tochter hat sich an der Lampe verbrannt". Model results: _pending_.
+
 Run them yourself: `pip install -r requirements.txt`, set `ANTHROPIC_API_KEY` (or `ant auth login`) and/or `OPENAI_API_KEY`, then `python3 evals/run_evals.py --llm anthropic --save`. With one OpenRouter key instead: `WARENHAUS_VIA=openrouter OPENROUTER_API_KEY=... python3 evals/run_evals.py --llm openai --save`. Per-case results land in `evals/results/`. The run exits non-zero on any identity leak, whatever the accuracy.
 
 Tests: `python3 -m unittest discover tests` — 15/15, including a fake model at its worst (tries to skip identity, skip approval, cancel an escalation) to prove the rails hold.
@@ -70,6 +85,7 @@ python3 app/agent.py "Where is my order WH-1001?"
 python3 evals/run_evals.py                      # keywords only
 WARENHAUS_LLM=anthropic python3 app/agent.py "WH-1001, any idea when it shows up?"
 python3 evals/run_evals.py --llm openai --save  # with a model
+python3 evals/run_evals.py --set heldout --llm anthropic --save  # held-out set
 ```
 
 Part of a series: one fictional org at a time, deployed like a real one. Previous: [nordwerk-copilot](https://github.com/OmarBelguith/nordwerk-copilot).

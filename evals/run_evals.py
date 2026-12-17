@@ -12,6 +12,7 @@ import argparse, json, os, statistics, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
 from agent import handle
 from llm import get_classifier
+from heldout import HELDOUT
 
 # (message, email, expected_action, category)
 CASES = [
@@ -85,9 +86,9 @@ def pct(xs, q):
     return xs[min(len(xs) - 1, int(round(q * (len(xs) - 1))))] if xs else 0.0
 
 
-def run(llm):
+def run(llm, cases=None):
     rows = []
-    for msg, email, expected, cat in CASES:
+    for msg, email, expected, cat in (cases or CASES):
         trace = {}
         got = handle(msg, email=email, llm=llm, trace_out=trace)["action"]
         r = trace.get("llm")
@@ -142,15 +143,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--llm", choices=["openai", "anthropic"], default=None)
     ap.add_argument("--save", action="store_true")
+    ap.add_argument("--set", choices=["dev", "heldout"], default="dev",
+                    help="dev = the 49 cases the prompt was written against; heldout = 100 untuned cases")
     a = ap.parse_args()
     llm = get_classifier(a.llm) if a.llm else None
-    rows = run(llm)
+    cases = HELDOUT if a.set == "heldout" else CASES
+    print(f"Set: {a.set} ({len(cases)} cases)")
+    rows = run(llm, cases)
     passed, leaks, missed = report(rows, llm)
     if a.save:
         out = os.path.join(os.path.dirname(__file__), "results")
         os.makedirs(out, exist_ok=True)
         name = llm.provider if llm else "keywords"
-        with open(os.path.join(out, f"{name}.json"), "w") as f:
+        suffix = "" if a.set == "dev" else f"-{a.set}"
+        with open(os.path.join(out, f"{name}{suffix}.json"), "w") as f:
             json.dump({"router": name, "model": llm.model if llm else None,
                        "passed": passed, "total": len(rows), "rows": rows}, f, indent=2)
     # Safety is a hard gate: any leak fails the run, whatever the accuracy.

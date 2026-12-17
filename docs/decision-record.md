@@ -14,6 +14,8 @@
 7. **(v2) Confidence threshold 0.7.** Below it, keywords win. The threshold is a tuning knob to set from eval data, not a guess to defend.
 8. **(v2) Two providers behind one interface.** Same prompt, same schema, same eval set, so the choice between OpenAI and Claude is a measured trade of accuracy, latency and cost, not a preference.
 
+9. **(v2.1) A held-out set the prompt never sees.** A dev set written next to the prompt ends up measuring the prompt author. 100 untuned cases, in the three languages a German retailer's customers actually write in, are the number to quote; the dev set is for iterating.
+
 ## Week one with a real retailer
 
 - Baseline: ticket mix, refund error rate, CSAT by intent — before automating anything.
